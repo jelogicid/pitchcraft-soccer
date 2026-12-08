@@ -21,6 +21,7 @@ export class MatchEngine {
 
     this.state = 'kickoff'; // 'kickoff' | 'playing' | 'goal' | 'paused' | 'fulltime'
     this.elapsed = 0;
+    this.humanIdleTimer = 0;
     this.goalTimer = 0;
     this.lastScorer = null;
     this.toast = { text: '', timer: 0 };
@@ -79,6 +80,7 @@ export class MatchEngine {
     this.stats.possessionTime.home = 0;
     this.stats.possessionTime.away = 0;
     this.elapsed = 0;
+    this.humanIdleTimer = 0;
     this.lastScorer = null;
     this.toast.text = '';
     this.toast.timer = 0;
@@ -291,13 +293,36 @@ export class MatchEngine {
       }
     }
 
-    // Apply human movement to controlled player
+    // Apply human movement to controlled player (or hand off to AI after 1.5s idle)
     const move = input.getMovement();
-    this._movePlayer(ctrl, move.x, move.y, move.sprint, dt);
+    const hasHumanInput =
+      Math.abs(move.x) > 0.01 ||
+      Math.abs(move.y) > 0.01 ||
+      move.sprint ||
+      actions.pass ||
+      actions.shot ||
+      actions.switchOrTackle ||
+      input.mouse.aimActive;
+    if (hasHumanInput) {
+      this.humanIdleTimer = 0;
+    } else {
+      this.humanIdleTimer += dt;
+    }
+
+    if (this.humanIdleTimer <= 1.5) {
+      this._movePlayer(ctrl, move.x, move.y, move.sprint, dt);
+    }
   }
 
   _updateAllPlayers(dt) {
-    const homePresser = findNearestOutfielder(this.players, 'home', this.ball.x, this.ball.y, this.controlled);
+    const isIdle = this.humanIdleTimer > 1.5;
+    const homePresser = findNearestOutfielder(
+      this.players,
+      'home',
+      this.ball.x,
+      this.ball.y,
+      isIdle ? null : this.controlled
+    );
     const awayPresser = findNearestOutfielder(this.players, 'away', this.ball.x, this.ball.y);
 
     for (const p of this.players) {
@@ -312,7 +337,7 @@ export class MatchEngine {
         continue;
       }
 
-      if (p === this.controlled) continue;
+      if (p === this.controlled && !isIdle) continue;
 
       const presser = p.team === 'home' ? homePresser : awayPresser;
       const decision = computeAIForPlayer(p, this.players, this.ball, presser, dt);
