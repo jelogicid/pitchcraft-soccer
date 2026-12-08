@@ -8,6 +8,8 @@ export class SoundEngine {
     this.ctx = null;
     this.muted = false;
     this.noiseBuffer = null;
+    this.ambienceGain = null;
+    this.ambienceStarted = false;
   }
 
   /** Lazily initializes AudioContext on first user interaction. */
@@ -20,8 +22,40 @@ export class SoundEngine {
       this.noiseBuffer = this._createNoiseBuffer(2.0);
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().then(() => {
+        this._ensureAmbience();
+      }).catch(() => {});
+    } else {
+      this._ensureAmbience();
     }
+  }
+
+  _ensureAmbience() {
+    if (this.ambienceStarted || !this.ctx || !this.noiseBuffer || this.ctx.state !== 'running') return;
+    this.ambienceStarted = true;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 380;
+    filter.Q.value = 0.6;
+
+    this.ambienceGain = this.ctx.createGain();
+    this.ambienceGain.gain.value = 0;
+
+    src.connect(filter);
+    filter.connect(this.ambienceGain);
+    this.ambienceGain.connect(this.ctx.destination);
+    src.start();
+  }
+
+  /** Updates subtle stadium crowd ambience level based on match excitement. */
+  updateAmbience(excitement = 0, active = true) {
+    if (!this.ctx || !this.ambienceGain || this.ctx.state !== 'running') return;
+    const target = (this.muted || !active) ? 0 : (0.022 + Math.min(1, Math.max(0, excitement)) * 0.045);
+    this.ambienceGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
   }
 
   _createNoiseBuffer(seconds) {
@@ -128,5 +162,47 @@ export class SoundEngine {
     gain.connect(this.ctx.destination);
     src.start(now);
     src.stop(now + 1.95);
+  }
+
+  /** Plays a turf slide / tackle thud. */
+  playTackle() {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running' || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(620, now);
+    filter.frequency.exponentialRampToValueAtTime(160, now + 0.14);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start(now);
+    src.stop(now + 0.16);
+  }
+
+  /** Plays a crisp goalkeeper glove save/parry thud. */
+  playSave() {
+    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.09);
+
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
   }
 }

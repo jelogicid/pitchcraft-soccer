@@ -80,15 +80,18 @@ export class MatchEngine {
     this.stats.possessionTime.away = 0;
     this.elapsed = 0;
     this.lastScorer = null;
-    this.resetKickoff('home');
+    this.toast.text = '';
+    this.toast.timer = 0;
+    this.crowd.reset();
+    this.resetKickoff('home', true);
     this.state = 'playing';
     this.audio.playWhistle(false);
     this._announce('Kickoff! Sundial FC vs Ironvale United.');
   }
 
   /** Places both teams in kickoff formation and sets the ball on the center spot. */
-  resetKickoff(kickoffTeam = 'home') {
-    resetBall(this.ball, PITCH.centerX, PITCH.centerY);
+  resetKickoff(kickoffTeam = 'home', fullStamina = false) {
+    resetBall(this.ball, PITCH.centerX, PITCH.centerY, fullStamina);
     for (const p of this.players) {
       let hx = p.homeX;
       if (p.role === 'FWD') {
@@ -99,7 +102,7 @@ export class MatchEngine {
       p.vx = 0;
       p.vy = 0;
       p.facing = p.team === 'home' ? 0 : Math.PI;
-      p.stamina = Math.max(p.stamina, 85);
+      p.stamina = fullStamina ? 100 : Math.max(p.stamina, 85);
       p.tackleTimer = 0;
       p.tackleCooldown = 0;
       p.stunTimer = 0;
@@ -124,17 +127,36 @@ export class MatchEngine {
 
     if (actions.mute) {
       this.audio.muted = !this.audio.muted;
+      if (!this.audio.muted) {
+        this.audio.unlock();
+      }
       this._showToast(this.audio.muted ? 'SOUND OFF' : 'SOUND ON', 1.1);
+    }
+
+    if (typeof this.audio.updateAmbience === 'function') {
+      this.audio.updateAmbience(this.crowd.excitement, this.state === 'playing' || this.state === 'goal');
+    }
+
+    if (actions.blurPause && this.state === 'playing') {
+      this.state = 'paused';
+      input.resetShot();
+      return;
     }
 
     if (actions.pause && (this.state === 'playing' || this.state === 'paused')) {
       this.state = this.state === 'playing' ? 'paused' : 'playing';
+      input.resetShot();
+      if (this.state === 'playing') {
+        input.resetMouseAim();
+      }
       return;
     }
 
     if (this.state === 'kickoff') {
       if (actions.startOrRestart || actions.click) {
         this.audio.unlock();
+        input.resetShot();
+        input.resetMouseAim();
         this.state = 'playing';
         this.audio.playWhistle(false);
         this._announce('Match started!');
@@ -146,6 +168,8 @@ export class MatchEngine {
     if (this.state === 'fulltime') {
       if (actions.startOrRestart || actions.click) {
         this.audio.unlock();
+        input.resetShot();
+        input.resetMouseAim();
         this.restartMatch();
       }
       this.crowd.update(dt);
@@ -154,6 +178,8 @@ export class MatchEngine {
 
     if (this.state === 'paused') {
       if (actions.click) {
+        input.resetShot();
+        input.resetMouseAim();
         this.state = 'playing';
       }
       return;
@@ -165,9 +191,26 @@ export class MatchEngine {
 
     if (this.state === 'goal') {
       this.goalTimer -= dt;
-      // Let ball settle inside the net
+      // Let ball settle inside the net with soft net bounce
       stepBallPhysics(this.ball, dt);
-      this.ball.x = clamp(this.ball.x, PITCH.x - PITCH.goalDepth + 10, PITCH.right + PITCH.goalDepth - 10);
+      const netMinX = PITCH.x - PITCH.goalDepth + PHYSICS.ballRadius + 2;
+      const netMaxX = PITCH.right + PITCH.goalDepth - PHYSICS.ballRadius - 2;
+      const netTopY = PITCH.centerY - PITCH.goalWidth / 2 + PHYSICS.ballRadius + 2;
+      const netBotY = PITCH.centerY + PITCH.goalWidth / 2 - PHYSICS.ballRadius - 2;
+      if (this.ball.x < netMinX) {
+        this.ball.x = netMinX;
+        this.ball.vx = Math.abs(this.ball.vx) * 0.3;
+      } else if (this.ball.x > netMaxX) {
+        this.ball.x = netMaxX;
+        this.ball.vx = -Math.abs(this.ball.vx) * 0.3;
+      }
+      if (this.ball.y < netTopY) {
+        this.ball.y = netTopY;
+        this.ball.vy = Math.abs(this.ball.vy) * 0.35;
+      } else if (this.ball.y > netBotY) {
+        this.ball.y = netBotY;
+        this.ball.vy = -Math.abs(this.ball.vy) * 0.35;
+      }
       this.crowd.update(dt);
       if (this.goalTimer <= 0) {
         const concededBy = this.lastScorer?.team === 'home' ? 'away' : 'home';
@@ -215,7 +258,7 @@ export class MatchEngine {
     }
 
     const ctrl = this.controlled;
-    const aimAngle = input.mouse.inside
+    const aimAngle = input.mouse.aimActive
       ? Math.atan2(input.mouse.y - ctrl.y, input.mouse.x - ctrl.x)
       : ctrl.facing;
 
@@ -245,10 +288,6 @@ export class MatchEngine {
         }
       } else if (actions.shot) {
         this._executeKick(ctrl, aimAngle, actions.shot.power, true);
-      } else if (input.shotCharging && input.shotCharge >= 0.65) {
-        this._executeKick(ctrl, aimAngle, 0.62, true);
-        input.shotCharging = false;
-        input.shotCharge = 0;
       }
     }
 
@@ -334,6 +373,9 @@ export class MatchEngine {
     const burst = PLAYER_STATS.baseSpeed * PLAYER_STATS.sprintMultiplier * PHYSICS.tackleSpeedBoost;
     p.vx = Math.cos(angle) * burst;
     p.vy = Math.sin(angle) * burst;
+    if (typeof this.audio.playTackle === 'function') {
+      this.audio.playTackle();
+    }
   }
 
   _executePass(passer, target) {
@@ -382,27 +424,37 @@ export class MatchEngine {
   }
 
   _handleBallCapture() {
-    // Loose ball pickup or GK save
+    // Loose ball pickup or GK save (pick closest eligible player, not array order)
     if (!this.ball.owner) {
+      let bestPlayer = null;
+      let bestDist = Infinity;
+      let bestIsGKSave = false;
       for (const p of this.players) {
         if (p.stunTimer > 0) continue;
         const isGKSave = p.role === 'GK' && this.ball.lastTouchTeam && this.ball.lastTouchTeam !== p.team;
         if (this.ball.pickupCooldown > 0 && !isGKSave) continue;
-        const maxZ = p.role === 'GK' ? (p.team === 'home' ? 37 : 32) : 28;
+        const maxZ = p.role === 'GK' ? 40 : 28;
         if (this.ball.z > maxZ) continue;
         const reach = p.role === 'GK'
-          ? PHYSICS.playerRadius + (p.team === 'home' ? 19 : 13)
+          ? PHYSICS.playerRadius + (p.team === 'home' ? 25 : 24)
           : PHYSICS.playerRadius + 7;
         const d = Math.hypot(this.ball.x - p.x, this.ball.y - p.y);
-        if (d <= reach) {
-          this.ball.owner = p;
-          this.ball.lastTouchTeam = p.team;
-          this.ball.lastTouchPlayer = p;
-          p.aiActionTimer = p.role === 'GK' ? 0.55 : 0.45;
-          if (p.team === 'home' && p.role !== 'GK') {
-            this.controlled = p;
-          }
-          return;
+        if (d <= reach && d < bestDist) {
+          bestDist = d;
+          bestPlayer = p;
+          bestIsGKSave = isGKSave;
+        }
+      }
+      if (bestPlayer) {
+        this.ball.owner = bestPlayer;
+        this.ball.lastTouchTeam = bestPlayer.team;
+        this.ball.lastTouchPlayer = bestPlayer;
+        bestPlayer.aiActionTimer = bestPlayer.role === 'GK' ? 0.55 : 0.45;
+        if (bestIsGKSave && typeof this.audio.playSave === 'function') {
+          this.audio.playSave();
+        }
+        if (bestPlayer.team === 'home' && bestPlayer.role !== 'GK') {
+          this.controlled = bestPlayer;
         }
       }
       return;

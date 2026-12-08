@@ -67,6 +67,15 @@ export class StadiumCrowd {
     return list;
   }
 
+  /** Clears particles, excitement, net ripple, and camera shake for a fresh match. */
+  reset() {
+    this.particles.length = 0;
+    this.excitement = 0;
+    this.netRipple.left = 0;
+    this.netRipple.right = 0;
+    this.cameraShake = 0;
+  }
+
   /** Triggers crowd eruption, confetti, net ripple, and camera shake on goal. */
   triggerGoal(scoringTeam, goalX, goalY) {
     this.excitement = 1.0;

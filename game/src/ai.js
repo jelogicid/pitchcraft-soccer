@@ -76,10 +76,15 @@ export function computeAIForPlayer(player, players, ball, nearestPresser, dt) {
     }
 
     const goalHalf = PITCH.goalWidth * 0.45;
-    const desiredY = clamp(ball.y, PITCH.centerY - goalHalf, PITCH.centerY + goalHalf);
-    const ballNearBox = Math.abs(ball.x - ownGoalX) < 145 && Math.abs(ball.y - PITCH.centerY) < 165;
-    const looseAndClose = !ball.owner && Math.hypot(ball.x - player.x, ball.y - player.y) < 125;
-    const shotIncoming = !ball.owner && (isHome ? ball.vx < -140 : ball.vx > 140) && Math.abs(ball.x - ownGoalX) < 360;
+    const ballNearBox = Math.abs(ball.x - ownGoalX) < 160 && Math.abs(ball.y - PITCH.centerY) < 175;
+    const looseAndClose = !ball.owner && Math.hypot(ball.x - player.x, ball.y - player.y) < 135;
+    const shotIncoming = !ball.owner && (isHome ? ball.vx < -120 : ball.vx > 120) && Math.abs(ball.x - ownGoalX) < 440;
+    let predictedY = ball.y;
+    if (shotIncoming && Math.abs(ball.vx) > 20) {
+      const tHit = clamp((ownGoalX - ball.x) / ball.vx, 0, 0.55);
+      predictedY = ball.y + ball.vy * tHit;
+    }
+    const desiredY = clamp(predictedY, PITCH.centerY - goalHalf, PITCH.centerY + goalHalf);
 
     let tx = ownGoalX;
     let ty = desiredY;
@@ -102,16 +107,16 @@ export function computeAIForPlayer(player, players, ball, nearestPresser, dt) {
     const nearestOpp = findNearestOutfielder(players, isHome ? 'away' : 'home', player.x, player.y);
     const oppDist = nearestOpp ? Math.hypot(nearestOpp.x - player.x, nearestOpp.y - player.y) : 999;
 
-    // Shoot when in range with space (away AI has slightly wider spread & moderate power for balanced matches)
-    const shootRange = isHome ? 265 : 195;
-    const closeRange = isHome ? 180 : 135;
+    // Shoot when in range with space (balanced Home/Away with slight Home edge)
+    const shootRange = 220;
+    const closeRange = 150;
     if (distToGoal < shootRange && (oppDist > 52 || distToGoal < closeRange)) {
-      const spread = isHome ? 0.82 : 1.15;
+      const spread = isHome ? 1.22 : 1.26;
       const aimY = PITCH.centerY + (Math.random() - 0.5) * (PITCH.goalWidth * spread);
       const angle = Math.atan2(aimY - player.y, targetGoalX - player.x);
       const basePower = isHome
-        ? clamp(0.48 + (1 - distToGoal / 280) * 0.30, 0.45, 0.78)
-        : clamp(0.38 + (1 - distToGoal / 245) * 0.28, 0.38, 0.66);
+        ? clamp(0.43 + (1 - distToGoal / 240) * 0.26, 0.41, 0.69)
+        : clamp(0.41 + (1 - distToGoal / 240) * 0.26, 0.39, 0.67);
       return {
         moveX: Math.cos(angle),
         moveY: Math.sin(angle),
@@ -121,7 +126,7 @@ export function computeAIForPlayer(player, players, ball, nearestPresser, dt) {
     }
 
     // Pass if pressured
-    if (oppDist < 55) {
+    if (oppDist < 58) {
       const forwardAngle = isHome ? 0 : Math.PI;
       const mate = findPassTarget(player, players, forwardAngle);
       if (mate && (mate.x - player.x) * attackDir > -45) {
@@ -143,7 +148,7 @@ export function computeAIForPlayer(player, players, ball, nearestPresser, dt) {
     return {
       moveX: attackDir / moveLen,
       moveY: steerY / moveLen,
-      sprint: (isHome ? player.stamina > 35 && oppDist < 145 : player.stamina > 65 && oppDist < 120),
+      sprint: (isHome ? player.stamina > 38 && oppDist < 140 : player.stamina > 42 && oppDist < 135),
       action: null,
     };
   }
@@ -156,10 +161,10 @@ export function computeAIForPlayer(player, players, ball, nearestPresser, dt) {
     const dx = targetX - player.x;
     const dy = targetY - player.y;
     const d = Math.hypot(dx, dy);
-    const tackleRange = isHome ? PHYSICS.tackleReach + 6 : PHYSICS.tackleReach;
+    const tackleRange = PHYSICS.tackleReach + 5;
     const shouldTackle = ball.owner && ball.owner.team !== player.team && d < tackleRange && player.tackleCooldown <= 0;
-    // Jockey at close range instead of bulldozing into the ball carrier
-    if (ball.owner && d < PHYSICS.playerRadius * 2.25) {
+    // Jockey only inside tackleRange so defenders never deadlock out of reach
+    if (ball.owner && d < PHYSICS.playerRadius * 1.75) {
       return {
         moveX: 0,
         moveY: 0,
@@ -170,7 +175,7 @@ export function computeAIForPlayer(player, players, ball, nearestPresser, dt) {
     return {
       moveX: d > 2 ? dx / d : 0,
       moveY: d > 2 ? dy / d : 0,
-      sprint: (isHome ? d > 45 : d > 105) && player.stamina > PLAYER_STATS.staminaMinToSprint + 10,
+      sprint: (isHome ? d > 50 : d > 55) && player.stamina > PLAYER_STATS.staminaMinToSprint + 10,
       action: shouldTackle ? { type: 'tackle' } : null,
     };
   }
@@ -178,12 +183,18 @@ export function computeAIForPlayer(player, players, ball, nearestPresser, dt) {
   // Dynamic formation anchor shifted by ball position
   const ballNormX = (ball.x - PITCH.x) / PITCH.width;
   const ballNormY = (ball.y - PITCH.y) / PITCH.height;
-  const defendBias = !teamHasBall ? (isHome ? -0.04 : -0.03) : 0;
+  const defendBias = !teamHasBall ? (isHome ? -0.04 : -0.035) : 0;
   const shiftX = (ballNormX - 0.5) * (teamHasBall ? 0.24 : 0.18) + (teamHasBall ? attackDir * 0.11 : -attackDir * 0.06 + defendBias);
   const shiftY = (ballNormY - 0.5) * 0.24;
 
-  const targetX = PITCH.x + clamp(player.homeX + shiftX, 0.08, 0.92) * PITCH.width;
-  const targetY = PITCH.y + clamp(player.homeY + shiftY, 0.1, 0.9) * PITCH.height;
+  // Off-ball DEF tracks goal-side of the ball to prevent uncontested breakaways
+  let targetX = PITCH.x + clamp(player.homeX + shiftX, 0.08, 0.92) * PITCH.width;
+  let targetY = PITCH.y + clamp(player.homeY + shiftY, 0.1, 0.9) * PITCH.height;
+  if (!teamHasBall && player.role === 'DEF') {
+    const goalLineX = isHome ? PITCH.x + 95 : PITCH.right - 95;
+    targetX = goalLineX + (ball.x - goalLineX) * 0.28;
+    targetY = clamp(PITCH.centerY + (ball.y - PITCH.centerY) * 0.55, PITCH.y + 80, PITCH.bottom - 80);
+  }
   const dx = targetX - player.x;
   const dy = targetY - player.y;
   const dist = Math.hypot(dx, dy);

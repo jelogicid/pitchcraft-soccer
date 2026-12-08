@@ -42,7 +42,7 @@ export const PHYSICS = {
   passMaxSpeed: 610,
   shotMinSpeed: 460,
   shotMaxSpeed: 880,
-  shotMaxLoft: 320,
+  shotMaxLoft: 250,
   tackleReach: 28,
   tackleSpeedBoost: 1.45,
   tackleCooldown: 0.75,

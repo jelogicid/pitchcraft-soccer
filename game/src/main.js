@@ -17,7 +17,7 @@ canvas.height = CANVAS_HEIGHT;
 
 const audio = new SoundEngine();
 const crowd = new StadiumCrowd();
-const input = new InputController(canvas);
+const input = new InputController(canvas, audio);
 const match = new MatchEngine(audio, crowd, statusEl);
 const renderer = new MatchRenderer(canvas);
 

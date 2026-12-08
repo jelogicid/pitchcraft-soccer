@@ -23,7 +23,7 @@ export function createBall() {
 }
 
 /** Resets ball to a given pitch coordinate with zero velocity. */
-export function resetBall(ball, x = PITCH.centerX, y = PITCH.centerY) {
+export function resetBall(ball, x = PITCH.centerX, y = PITCH.centerY, clearTouch = false) {
   ball.x = x;
   ball.y = y;
   ball.z = 0;
@@ -34,6 +34,10 @@ export function resetBall(ball, x = PITCH.centerX, y = PITCH.centerY) {
   ball.owner = null;
   ball.pickupCooldown = 0;
   ball.trail.length = 0;
+  if (clearTouch) {
+    ball.lastTouchTeam = null;
+    ball.lastTouchPlayer = null;
+  }
 }
 
 /**

@@ -91,44 +91,6 @@ export class MatchRenderer {
     drawTieredStand(PITCH.x - 90, PITCH.y, 82, PITCH.height, false);
     drawTieredStand(PITCH.right + 8, PITCH.y, 82, PITCH.height, false);
 
-    // Team-branded stand banners (Sundial left, Ironvale right)
-    const drawBanner = (bx, by, bw, bh, bg, border, text, textColor) => {
-      ctx.fillStyle = bg;
-      this._roundRect(ctx, bx, by, bw, bh, 4);
-      ctx.fill();
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.fillStyle = textColor;
-      ctx.font = 'bold 9px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
-    };
-
-    // Top & bottom stand banners (placed in clear HUD margins)
-    drawBanner(185, 16, 120, 15, '#991b1b', '#f6c445', 'SUNDIAL FC', '#f6c445');
-    drawBanner(975, 16, 120, 15, '#1d4ed8', '#ffffff', 'IRONVALE UTD', '#ffffff');
-
-    drawBanner(150, 690, 120, 15, '#991b1b', '#f6c445', 'SUNDIAL FC', '#f6c445');
-    drawBanner(998, 690, 86, 15, '#1d4ed8', '#ffffff', 'IRONVALE UTD', '#ffffff');
-
-    // Team-branded LED advertising boards along touchlines
-    ctx.fillStyle = '#090d16';
-    ctx.fillRect(PITCH.x - 10, PITCH.y - 12, PITCH.width + 20, 8);
-    ctx.fillRect(PITCH.x - 10, PITCH.bottom + 4, PITCH.width + 20, 8);
-    for (let x = PITCH.x; x < PITCH.right; x += 130) {
-      const isHomeHalf = x < PITCH.centerX;
-      ctx.fillStyle = isHomeHalf ? '#f6c445' : '#38bdf8';
-      ctx.fillRect(x + 8, PITCH.y - 10, 48, 4);
-      ctx.fillStyle = isHomeHalf ? '#d9383a' : '#2563eb';
-      ctx.fillRect(x + 62, PITCH.y - 10, 56, 4);
-      ctx.fillStyle = isHomeHalf ? '#d9383a' : '#2563eb';
-      ctx.fillRect(x + 8, PITCH.bottom + 6, 56, 4);
-      ctx.fillStyle = isHomeHalf ? '#f6c445' : '#e0f2fe';
-      ctx.fillRect(x + 70, PITCH.bottom + 6, 48, 4);
-    }
-
     // Spectators as shoulder + head figures — bigger than before, with
     // raised arms, scarves, flags and tifo card blocks, so the crowd reads
     // as people, not dots, in a 1280x720 screenshot.
@@ -208,6 +170,43 @@ export class MatchRenderer {
         ctx.fill();
       }
     }
+
+    // Team-branded LED advertising boards along touchlines
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(PITCH.x - 10, PITCH.y - 12, PITCH.width + 20, 8);
+    ctx.fillRect(PITCH.x - 10, PITCH.bottom + 4, PITCH.width + 20, 8);
+    for (let x = PITCH.x; x < PITCH.right; x += 130) {
+      const isHomeHalf = x < PITCH.centerX;
+      ctx.fillStyle = isHomeHalf ? '#f6c445' : '#38bdf8';
+      ctx.fillRect(x + 8, PITCH.y - 10, 48, 4);
+      ctx.fillStyle = isHomeHalf ? '#d9383a' : '#2563eb';
+      ctx.fillRect(x + 62, PITCH.y - 10, 56, 4);
+      ctx.fillStyle = isHomeHalf ? '#d9383a' : '#2563eb';
+      ctx.fillRect(x + 8, PITCH.bottom + 6, 56, 4);
+      ctx.fillStyle = isHomeHalf ? '#f6c445' : '#e0f2fe';
+      ctx.fillRect(x + 70, PITCH.bottom + 6, 48, 4);
+    }
+
+    // Team-branded stand banners drawn above the spectator rows with consistent width
+    const drawBanner = (bx, by, bw, bh, bg, border, text, textColor) => {
+      ctx.fillStyle = bg;
+      this._roundRect(ctx, bx, by, bw, bh, 4);
+      ctx.fill();
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = textColor;
+      ctx.font = 'bold 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+    };
+
+    drawBanner(185, 16, 120, 15, '#991b1b', '#f6c445', 'SUNDIAL FC', '#f6c445');
+    drawBanner(975, 16, 120, 15, '#1d4ed8', '#ffffff', 'IRONVALE UTD', '#ffffff');
+
+    drawBanner(135, 690, 120, 15, '#991b1b', '#f6c445', 'SUNDIAL FC', '#f6c445');
+    drawBanner(920, 690, 120, 15, '#1d4ed8', '#ffffff', 'IRONVALE UTD', '#ffffff');
   }
 
 
@@ -218,35 +217,6 @@ export class MatchRenderer {
       ctx.fillStyle = i % 2 === 0 ? '#0a3a20' : '#0e4c25';
       ctx.fillRect(PITCH.x + i * stripeW, PITCH.y, stripeW + 0.5, PITCH.height);
     }
-
-    // Floodlight pools: warm light falling on the pitch under the lights.
-    // Pools must READ in a 1280x720 screenshot, so they are strong and warm:
-    // one bright ellipse under each corner tower plus a broad center wash.
-    // (Scaled radial gradients -> elliptical pools; night feel kept by the
-    // dark stripes and the vignette drawn later.)
-    // Four DISTINCT quarter pools with a sharper falloff and dark gaps
-    // between them, so each pool READS as a pool instead of merging into
-    // one uniform wash (v1's pools overlapped and just made the whole
-    // pitch brighter green). Midfield stays darker on purpose: the lit
-    // quarters frame the dark center circle.
-    const drawPool = (cx, cy, rx, ry, peak) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(rx / ry, 1);
-      const pool = ctx.createRadialGradient(0, 0, 10, 0, 0, ry);
-      pool.addColorStop(0, `rgba(255, 244, 200, ${peak})`);
-      pool.addColorStop(0.5, `rgba(255, 242, 195, ${(peak * 0.78).toFixed(3)})`);
-      pool.addColorStop(0.8, `rgba(255, 240, 190, ${(peak * 0.14).toFixed(3)})`);
-      pool.addColorStop(1, 'rgba(255, 240, 190, 0)');
-      ctx.fillStyle = pool;
-      ctx.fillRect(-ry, -ry, ry * 2, ry * 2);
-      ctx.restore();
-    };
-    // One pool per pitch quarter (centers at the quarter points)
-    drawPool(PITCH.x + 265, PITCH.y + 139, 250, 130, 0.42);
-    drawPool(PITCH.right - 265, PITCH.y + 139, 250, 130, 0.42);
-    drawPool(PITCH.x + 265, PITCH.bottom - 139, 250, 130, 0.42);
-    drawPool(PITCH.right - 265, PITCH.bottom - 139, 250, 130, 0.42);
 
     // Subtle team-half atmospheric tint near goal areas
     const homeGlow = ctx.createLinearGradient(PITCH.x, 0, PITCH.x + 180, 0);
@@ -396,7 +366,7 @@ export class MatchRenderer {
 
     // Aiming / shot power indicator when player has ball
     if (match.ball.owner === ctrl) {
-      const aimAngle = input.mouse.inside
+      const aimAngle = input.mouse.aimActive
         ? Math.atan2(input.mouse.y - ctrl.y, input.mouse.x - ctrl.x)
         : ctrl.facing;
       const len = 36 + (input.shotCharging ? input.shotCharge * 54 : 0);
@@ -425,13 +395,6 @@ export class MatchRenderer {
   _drawPlayers(ctx, match) {
     // Sort by Y so lower players overlap naturally
     const sorted = [...match.players].sort((a, b) => a.y - b.y);
-    const r = PHYSICS.playerRadius; // 14, logic — untouched
-    // Render-only scale: figures are drawn larger than the logic hitbox so
-    // the kit, number and silhouette survive a 1280x720 screenshot.
-    // Upright 2.5D figure: head above torso above legs, anchored at the
-    // ground contact (p.y). Total height ~50px, width ~42px — it must read
-    // as a footballer at a glance, not a numbered disc.
-    const rr = r * 1.45;
 
     for (const p of sorted) {
       const team = TEAMS[p.team];
@@ -444,37 +407,37 @@ export class MatchRenderer {
       const sinF = Math.sin(p.facing);
       const perpX = -sinF;
       const perpY = cosF;
-      const stride = Math.sin(p.stridePhase) * 5;
+      const stride = Math.sin(p.stridePhase) * 4.5;
 
       // Selection & stamina ring around the whole figure
       if (isCtrl) {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(p.x, p.y - 5, 31, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y - 5, 28, 0, Math.PI * 2);
         ctx.stroke();
 
         const stamAngle = (p.stamina / 100) * Math.PI * 2;
         ctx.strokeStyle = p.stamina > 30 ? '#facc15' : '#ef4444';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(p.x, p.y - 5, 31, -Math.PI / 2, -Math.PI / 2 + stamAngle);
+        ctx.arc(p.x, p.y - 5, 28, -Math.PI / 2, -Math.PI / 2 + stamAngle);
         ctx.stroke();
       }
 
       // Ground shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 17, 18, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y + 17, 15, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Legs: two striding legs (socks + boots), hips at y+3, boots at y+16
-      const hipLX = p.x - 6.5;
-      const hipRX = p.x + 6.5;
-      const bootLX = p.x - 7 + cosF * stride;
-      const bootRX = p.x + 7 - cosF * stride;
+      // Legs: two striding legs (socks + boots), hips at y+3, boots at y+15
+      const hipLX = p.x - 5;
+      const hipRX = p.x + 5;
+      const bootLX = p.x - 5.5 + cosF * stride;
+      const bootRX = p.x + 5.5 - cosF * stride;
       ctx.strokeStyle = trim;
-      ctx.lineWidth = 6.5;
+      ctx.lineWidth = 5.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(hipLX, p.y + 3);
@@ -486,84 +449,96 @@ export class MatchRenderer {
       // Boots
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(bootLX, p.y + 16, 4.6, 0, Math.PI * 2);
-      ctx.arc(bootRX, p.y + 16, 4.6, 0, Math.PI * 2);
+      ctx.arc(bootLX, p.y + 16, 4.2, 0, Math.PI * 2);
+      ctx.arc(bootRX, p.y + 16, 4.2, 0, Math.PI * 2);
       ctx.fill();
 
       // Shorts band at the hips
       ctx.fillStyle = shorts;
-      this._roundRect(ctx, p.x - rr * 0.82, p.y - 1, rr * 1.64, 9, 4);
+      this._roundRect(ctx, p.x - 11.5, p.y - 1, 23, 8.5, 3.5);
       ctx.fill();
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      // Arms: sleeves swinging with the stride, hands at hip height
-      for (const side of [-1, 1]) {
-        const shX = p.x + perpX * side * (rr * 0.82);
-        const shY = p.y - 14;
-        const swing = Math.sin(p.stridePhase + (side > 0 ? Math.PI : 0)) * 3;
-        const handX = p.x + perpX * side * (rr * 1.02) + cosF * swing;
-        const handY = p.y + 1 + sinF * swing * 0.4;
+      // Helper to draw a single arm with 2.5D shoulder projection so arms remain visible at all angles
+      const drawArm = (side, isNear) => {
+        const swing = Math.sin(p.stridePhase + (side > 0 ? Math.PI : 0)) * 4.2;
+        const shX = p.x + perpX * side * 12 - cosF * (isNear ? 2 : 0);
+        const shY = p.y - 18 + perpY * side * 2.2;
+        const handX = isNear
+          ? shX + perpX * side * 2.5 + cosF * (swing * 1.25)
+          : p.x + perpX * side * 14.5 + cosF * (14 + swing * 0.7);
+        const handY = p.y - 2.5 + sinF * swing * 0.4 + perpY * side * 1.2;
+
         ctx.strokeStyle = isGK ? '#f8fafc' : jersey;
-        ctx.lineWidth = 5.5;
+        ctx.lineWidth = 4.8;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(shX, shY);
         ctx.lineTo(handX, handY);
         ctx.stroke();
-        // Hands (gloves for the keeper)
+
         ctx.fillStyle = isGK ? '#f8fafc' : '#e0ac69';
         ctx.beginPath();
-        ctx.arc(handX, handY, 3, 0, Math.PI * 2);
+        ctx.arc(handX, handY, 2.8, 0, Math.PI * 2);
         ctx.fill();
+      };
+
+      // Far arm(s) behind torso
+      for (const side of [-1, 1]) {
+        if (perpY * side <= 0) drawArm(side, false);
       }
 
-      // Torso: upright capsule, jersey + kit pattern, dark outline
-      const torsoX = p.x - rr * 0.92;
-      const torsoY = p.y - 20;
-      const torsoW = rr * 1.84;
-      const torsoH = 23;
+      // Torso: athletic 24x26px upright silhouette
+      const torsoW = 24;
+      const torsoH = 26;
+      const torsoX = p.x - torsoW / 2;
+      const torsoY = p.y - 23;
       ctx.fillStyle = jersey;
-      this._roundRect(ctx, torsoX, torsoY, torsoW, torsoH, 9);
+      this._roundRect(ctx, torsoX, torsoY, torsoW, torsoH, 8);
       ctx.fill();
+
       // Kit pattern clipped inside the torso
       ctx.save();
-      this._roundRect(ctx, torsoX, torsoY, torsoW, torsoH, 9);
+      this._roundRect(ctx, torsoX, torsoY, torsoW, torsoH, 8);
       ctx.clip();
       if (!isGK) {
         if (p.team === 'home') {
           // Sundial FC: bold gold diagonal sash
           ctx.fillStyle = team.secondary;
           ctx.beginPath();
-          ctx.moveTo(torsoX - 6, torsoY + torsoH * 0.72);
-          ctx.lineTo(torsoX + torsoW * 0.72, torsoY - 6);
-          ctx.lineTo(torsoX + torsoW + 6, torsoY + torsoH * 0.28);
-          ctx.lineTo(torsoX + torsoW * 0.28, torsoY + torsoH + 6);
+          ctx.moveTo(torsoX - 5, torsoY + torsoH * 0.72);
+          ctx.lineTo(torsoX + torsoW * 0.72, torsoY - 5);
+          ctx.lineTo(torsoX + torsoW + 5, torsoY + torsoH * 0.28);
+          ctx.lineTo(torsoX + torsoW * 0.28, torsoY + torsoH + 5);
           ctx.closePath();
           ctx.fill();
         } else {
-          // Ironvale Utd: crisp twin white vertical stripes
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(p.x - 9, torsoY, 4.5, torsoH);
-          ctx.fillRect(p.x + 4.5, torsoY, 4.5, torsoH);
+          // Ironvale Utd: twin white vertical stripes positioned on outer flanks for clean number contrast
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.fillRect(p.x - 9.5, torsoY, 3, torsoH);
+          ctx.fillRect(p.x + 6.5, torsoY, 3, torsoH);
         }
       } else {
         // Goalkeeper chest chevron
         ctx.fillStyle = trim;
-        ctx.fillRect(torsoX, p.y - 4, torsoW, 4.5);
+        ctx.fillRect(torsoX, p.y - 4, torsoW, 4);
       }
       ctx.restore();
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.lineWidth = 2.5;
-      this._roundRect(ctx, torsoX, torsoY, torsoW, torsoH, 9);
+      ctx.lineWidth = 2.2;
+      this._roundRect(ctx, torsoX, torsoY, torsoW, torsoH, 8);
       ctx.stroke();
 
+      // Near arm in front of torso edge (before squad number so number stays crisp)
+      for (const side of [-1, 1]) {
+        if (perpY * side > 0) drawArm(side, true);
+      }
+
       // Head above the torso, offset slightly toward facing direction
-      // (keeps a readable facing cue now that the head is no longer on
-      // the torso rim).
-      const hx = p.x + cosF * 4;
-      const hy = p.y - 26;
+      const hx = p.x + cosF * 3.5;
+      const hy = p.y - 29.5;
       ctx.fillStyle = '#e0ac69';
       ctx.beginPath();
       ctx.arc(hx, hy, 6.8, 0, Math.PI * 2);
@@ -571,18 +546,22 @@ export class MatchRenderer {
       // Hair cap
       ctx.fillStyle = p.team === 'home' ? '#1e293b' : '#0f172a';
       ctx.beginPath();
-      ctx.arc(hx - cosF * 1.5, hy - 2.2, 5.4, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.arc(hx - cosF * 1.4, hy - 2.2, 5.4, Math.PI * 0.95, Math.PI * 2.05);
       ctx.fill();
 
-      // High-contrast outlined squad number on the torso
-      ctx.font = 'bold 16px system-ui, sans-serif';
+      // Clean dark contrast backplate + crisp squad number
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.74)';
+      this._roundRect(ctx, p.x - 9, p.y - 17, 18, 14, 4);
+      ctx.fill();
+
+      ctx.font = 'bold 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.strokeText(String(p.num), p.x, p.y - 8.5);
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.95)';
+      ctx.strokeText(String(p.num), p.x, p.y - 9.8);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(String(p.num), p.x, p.y - 8.5);
+      ctx.fillText(String(p.num), p.x, p.y - 9.8);
     }
   }
 
@@ -814,33 +793,35 @@ export class MatchRenderer {
     // Controls hint pill at bottom center
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-    this._roundRect(ctx, 290, CANVAS_HEIGHT - 36, 700, 26, 8);
+    this._roundRect(ctx, 270, CANVAS_HEIGHT - 36, 640, 26, 8);
     ctx.fill();
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = '12px system-ui, sans-serif';
+    ctx.font = '11.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      'WASD/Arrows: Move   •   Shift: Sprint   •   Left Click / Space (Hold): Rising Shot   •   Right Click / E: Pass   •   Q: Tackle / Switch',
-      CANVAS_WIDTH / 2,
+      'WASD/Arrows: Move  •  Shift: Sprint  •  Click/Space: Shot  •  Right Click/E: Pass  •  Q: Tackle/Switch',
+      270 + 320,
       CANVAS_HEIGHT - 23,
     );
 
-    // Stamina bar bottom-right
+    // Stamina bar bottom-right (shifted left to clear corner floodlight tower)
     if (match.controlled) {
       const stam = Math.round(match.controlled.stamina);
+      const stamX = 1052;
+      const stamW = 166;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      this._roundRect(ctx, CANVAS_WIDTH - 190, CANVAS_HEIGHT - 40, 170, 30, 8);
+      this._roundRect(ctx, stamX, CANVAS_HEIGHT - 40, stamW, 30, 8);
       ctx.fill();
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 10px system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`#${match.controlled.num} ${match.controlled.name.toUpperCase()}`, CANVAS_WIDTH - 180, CANVAS_HEIGHT - 29);
+      ctx.fillText(`#${match.controlled.num} ${match.controlled.name.toUpperCase()}`, stamX + 10, CANVAS_HEIGHT - 29);
 
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(CANVAS_WIDTH - 180, CANVAS_HEIGHT - 20, 150, 6);
+      ctx.fillRect(stamX + 10, CANVAS_HEIGHT - 20, stamW - 20, 6);
       ctx.fillStyle = stam > 30 ? '#22c55e' : '#ef4444';
-      ctx.fillRect(CANVAS_WIDTH - 180, CANVAS_HEIGHT - 20, (150 * stam) / 100, 6);
+      ctx.fillRect(stamX + 10, CANVAS_HEIGHT - 20, ((stamW - 20) * stam) / 100, 6);
     }
 
     // Toast notification (corner, goal kick, woodwork)
@@ -950,7 +931,7 @@ export class MatchRenderer {
       ctx.fillText('MATCH PAUSED', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 12);
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '16px system-ui, sans-serif';
-      ctx.fillText('Press P or Click to Resume', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 24);
+      ctx.fillText('Press P, Esc, or Click to Resume', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 24);
       ctx.restore();
       return;
     }
@@ -1040,21 +1021,23 @@ export class MatchRenderer {
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
 
-    // 4 corner floodlight towers & warm-white pitch illumination cones
+    // 4 corner floodlight towers & soft corner illumination washes (zero hard edges)
     const towers = [
-      { x: 24, y: 24, tx: PITCH.x + 210, ty: PITCH.y + 160 },
-      { x: CANVAS_WIDTH - 24, y: 24, tx: PITCH.right - 210, ty: PITCH.y + 160 },
-      { x: 24, y: CANVAS_HEIGHT - 24, tx: PITCH.x + 210, ty: PITCH.bottom - 160 },
-      { x: CANVAS_WIDTH - 24, y: CANVAS_HEIGHT - 24, tx: PITCH.right - 210, ty: PITCH.bottom - 160 },
+      { x: 24, y: 24, tx: PITCH.x + 250, ty: PITCH.y + 165 },
+      { x: CANVAS_WIDTH - 24, y: 24, tx: PITCH.right - 250, ty: PITCH.y + 165 },
+      { x: 24, y: CANVAS_HEIGHT - 24, tx: PITCH.x + 250, ty: PITCH.bottom - 165 },
+      { x: CANVAS_WIDTH - 24, y: CANVAS_HEIGHT - 24, tx: PITCH.right - 250, ty: PITCH.bottom - 165 },
     ];
     const pulse = 0.94 + Math.sin(timeSec * 1.4) * 0.04;
     for (const t of towers) {
-      const beam = ctx.createRadialGradient(t.x, t.y, 6, t.tx, t.ty, 360);
-      beam.addColorStop(0, `rgba(255, 250, 230, ${0.34 * pulse})`);
-      beam.addColorStop(0.35, `rgba(255, 248, 220, ${0.16 * pulse})`);
-      beam.addColorStop(1, 'rgba(255, 248, 220, 0)');
+      const beam = ctx.createRadialGradient(t.x, t.y, 16, t.tx, t.ty, 440);
+      beam.addColorStop(0, `rgba(255, 250, 225, ${0.24 * pulse})`);
+      beam.addColorStop(0.45, `rgba(255, 248, 215, ${0.11 * pulse})`);
+      beam.addColorStop(1, 'rgba(255, 248, 215, 0)');
       ctx.fillStyle = beam;
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.beginPath();
+      ctx.arc(t.tx, t.ty, 440, 0, Math.PI * 2);
+      ctx.fill();
 
       // Lamp halo so the towers read at a glance
       const halo = ctx.createRadialGradient(t.x, t.y, 2, t.x, t.y, 32);

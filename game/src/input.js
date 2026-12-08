@@ -5,10 +5,11 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from './config.js';
 
 export class InputController {
-  constructor(canvas) {
+  constructor(canvas, audio = null) {
     this.canvas = canvas;
+    this.audio = audio;
     this.keys = new Set();
-    this.mouse = { x: CANVAS_WIDTH * 0.65, y: CANVAS_HEIGHT * 0.5, inside: false };
+    this.mouse = { x: CANVAS_WIDTH * 0.65, y: CANVAS_HEIGHT * 0.5, inside: false, aimActive: false };
 
     this.shotCharging = false;
     this.shotCharge = 0; // 0..1
@@ -17,10 +18,23 @@ export class InputController {
     this.pendingSwitchOrTackle = false;
     this.pendingStartOrRestart = false;
     this.pendingPause = false;
+    this.pendingBlurPause = false;
     this.pendingMute = false;
     this.pendingClick = null; // { x, y }
 
     this._bindEvents();
+  }
+
+  /** Clears any in-progress or queued shot state (e.g., on state transitions). */
+  resetShot() {
+    this.shotCharging = false;
+    this.shotCharge = 0;
+    this.pendingShot = null;
+  }
+
+  /** Disables mouse aim until the mouse actually moves again. */
+  resetMouseAim() {
+    this.mouse.aimActive = false;
   }
 
   _toCanvasCoords(clientX, clientY) {
@@ -35,6 +49,7 @@ export class InputController {
 
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (this.audio) this.audio.unlock();
       const code = e.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
         e.preventDefault();
@@ -73,12 +88,21 @@ export class InputController {
 
     this.canvas.addEventListener('mousemove', (e) => {
       const pt = this._toCanvasCoords(e.clientX, e.clientY);
+      if (Math.hypot(pt.x - this.mouse.x, pt.y - this.mouse.y) > 1.5) {
+        this.mouse.aimActive = true;
+      }
       this.mouse.x = pt.x;
       this.mouse.y = pt.y;
       this.mouse.inside = true;
     });
 
+    this.canvas.addEventListener('mouseleave', () => {
+      this.mouse.inside = false;
+      this.mouse.aimActive = false;
+    });
+
     this.canvas.addEventListener('mousedown', (e) => {
+      if (this.audio) this.audio.unlock();
       const pt = this._toCanvasCoords(e.clientX, e.clientY);
       this.mouse.x = pt.x;
       this.mouse.y = pt.y;
@@ -106,8 +130,8 @@ export class InputController {
 
     window.addEventListener('blur', () => {
       this.keys.clear();
-      this.shotCharging = false;
-      this.shotCharge = 0;
+      this.resetShot();
+      this.pendingBlurPause = true;
     });
   }
 
@@ -143,6 +167,7 @@ export class InputController {
       switchOrTackle: this.pendingSwitchOrTackle,
       startOrRestart: this.pendingStartOrRestart,
       pause: this.pendingPause,
+      blurPause: this.pendingBlurPause,
       mute: this.pendingMute,
       click: this.pendingClick,
     };
@@ -151,6 +176,7 @@ export class InputController {
     this.pendingSwitchOrTackle = false;
     this.pendingStartOrRestart = false;
     this.pendingPause = false;
+    this.pendingBlurPause = false;
     this.pendingMute = false;
     this.pendingClick = null;
     return actions;
